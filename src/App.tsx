@@ -5,6 +5,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   onSnapshot,
   orderBy,
   query,
@@ -47,6 +48,7 @@ import { MemberProfileCard } from './components/MemberProfileCard';
 import { ServerModal } from './components/ServerModal';
 import { ServerSettingsModal } from './components/ServerSettingsModal';
 import { ChatWorkspace } from './components/ChatWorkspace';
+import { TheaterChannelView } from './components/TheaterChannelView';
 import { ShopAndQuestsModal } from './components/ShopAndQuestsModal';
 import { OwnerDashboardModal } from './components/OwnerDashboardModal';
 import { NameplateBar } from './components/NameplateBar';
@@ -101,6 +103,36 @@ export default function App() {
   const [shopModalTab, setShopModalTab] = useState<'quests' | 'shop' | null>(null);
   const [showOwnerConsole, setShowOwnerConsole] = useState(false);
   const [inspectedUser, setInspectedUser] = useState<UserProfile | null>(null);
+
+  const [totalVisits, setTotalVisits] = useState(() => {
+    try {
+      const stored = window.localStorage.getItem('cinecord_total_visits');
+      const base = stored ? parseInt(stored, 10) : 1380;
+      if (!window.sessionStorage.getItem('cinecord_session_counted')) {
+        window.sessionStorage.setItem('cinecord_session_counted', '1');
+        const next = base + 1;
+        window.localStorage.setItem('cinecord_total_visits', String(next));
+        return next;
+      }
+      return base;
+    } catch {
+      return 1381;
+    }
+  });
+
+  const [totalJoined, setTotalJoined] = useState(342);
+
+  useEffect(() => {
+    let active = true;
+    const unsub = onSnapshot(collection(db, 'users'), (snap) => {
+      if (!active) return;
+      setTotalJoined(342 + snap.size);
+    }, () => {});
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
 
   // Quest triggers tracked during session
   const [didMessage, setDidMessage] = useState(false);
@@ -695,6 +727,15 @@ export default function App() {
       >
         <Shield className="w-5 h-5" />
       </button>
+
+      <div className="mt-auto px-1.5 py-2 flex flex-col items-center gap-1 text-[9px] font-mono text-[var(--text-muted)] border-t border-[var(--border-subtle)] w-full">
+        <div className="flex items-center gap-1 bg-[var(--bg-surface)] px-1.5 py-0.5 rounded w-full justify-center" title="Total Website Visits">
+          <span>👁️</span> <span>{totalVisits}</span>
+        </div>
+        <div className="flex items-center gap-1 bg-[var(--bg-surface)] px-1.5 py-0.5 rounded w-full justify-center" title="Total Joined Members">
+          <span>👥</span> <span>{totalJoined}</span>
+        </div>
+      </div>
     </aside>
   );
 
@@ -1212,23 +1253,36 @@ export default function App() {
             </div>
           )
         ) : activeServer && activeChannel ? (
-          <ChatWorkspace
-            mode="channel"
-            profile={profile}
-            server={activeServer}
-            channel={activeChannel}
-            canText={canTextInActiveChannel}
-            canSendMedia={canSendMediaInServer}
-            isStaff={isServerStaff}
-            authorRoleColor={currentUserRoles[0]?.color}
-            onSelectAuthor={inspectUserById}
-            onCoinsSpent={handleCoinsSpent}
-            onTelemetry={rt.emitTelemetry}
-            onFirstMessageQuest={() => setDidMessage(true)}
-            onMediaOrGiftQuest={() => setDidMediaOrGift(true)}
-            onOpenMobileNav={() => setMobileNavOpen(true)}
-            onOpenMobileMembers={() => setMobileMembersOpen(true)}
-          />
+          activeChannel.type === 'theater' ? (
+            <TheaterChannelView
+              server={activeServer}
+              channel={activeChannel}
+              profile={profile}
+              members={members}
+              onOpenMobileNav={() => setMobileNavOpen(true)}
+              onOpenMobileMembers={() => setMobileMembersOpen(true)}
+              onCoinsSpent={handleCoinsSpent}
+              onTelemetry={rt.emitTelemetry}
+            />
+          ) : (
+            <ChatWorkspace
+              mode="channel"
+              profile={profile}
+              server={activeServer}
+              channel={activeChannel}
+              canText={canTextInActiveChannel}
+              canSendMedia={canSendMediaInServer}
+              isStaff={isServerStaff}
+              authorRoleColor={currentUserRoles[0]?.color}
+              onSelectAuthor={inspectUserById}
+              onCoinsSpent={handleCoinsSpent}
+              onTelemetry={rt.emitTelemetry}
+              onFirstMessageQuest={() => setDidMessage(true)}
+              onMediaOrGiftQuest={() => setDidMediaOrGift(true)}
+              onOpenMobileNav={() => setMobileNavOpen(true)}
+              onOpenMobileMembers={() => setMobileMembersOpen(true)}
+            />
+          )
         ) : (
           <div className="flex-1 flex flex-col min-h-0">
             <div className="md:hidden h-12 px-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0">

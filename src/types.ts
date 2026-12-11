@@ -1,6 +1,6 @@
 export type UserStatus = 'online' | 'idle' | 'dnd' | 'offline';
 export type NitroTier = 'free' | 'nitro' | 'nitro_studio';
-export type ChannelType = 'text' | 'announcement';
+export type ChannelType = 'text' | 'announcement' | 'theater';
 export type MessageType = 'text' | 'media' | 'gif' | 'sticker' | 'gift' | 'bot';
 export type JoinPolicy = 'open' | 'invite_only';
 export type ActivityVerb = 'playing' | 'watching' | 'listening' | 'streaming';

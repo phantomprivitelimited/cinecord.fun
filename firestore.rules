@@ -453,7 +453,7 @@ service cloud.firestore {
         allow create: if isValidId(serverId) && isValidId(channelId) &&
           isExistingServer(serverId) &&
           isValidServerChannel(incoming()) &&
-          incoming().type in ['text', 'announcement'] &&
+          incoming().type in ['text', 'announcement', 'theater'] &&
           incoming().id == channelId &&
           incoming().serverId == serverId &&
           incoming().createdAt == request.time &&

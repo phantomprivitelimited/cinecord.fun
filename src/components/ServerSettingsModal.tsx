@@ -607,6 +607,7 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
                     >
                       <option value="text">Text / Chill Chat</option>
                       <option value="announcement">Announcement Channel</option>
+                      <option value="theater">🎬 MultiMovies Theater (Watch Party)</option>
                     </select>
                     <input
                       type="text"
