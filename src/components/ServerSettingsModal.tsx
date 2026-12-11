@@ -125,6 +125,22 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
     }
   };
 
+  const handleDeleteServer = async () => {
+    if (server.ownerId !== currentUserId) {
+      setError('Only the server creator can delete this server.');
+      return;
+    }
+    const confirmed = window.confirm(`Are you sure you want to delete server "${server.name}"? This action cannot be undone.`);
+    if (!confirmed) return;
+    try {
+      await deleteDoc(doc(db, 'servers', server.id));
+      onClose();
+      window.location.reload();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `servers/${server.id}`);
+    }
+  };
+
   const handleCreateChannel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChName.trim()) return;
@@ -550,6 +566,24 @@ export const ServerSettingsModal: React.FC<ServerSettingsModalProps> = ({
                 <button type="submit" className="px-5 py-2 rounded-lg text-sm font-semibold bg-[var(--accent)] text-[var(--accent-contrast)]">
                   Save Overview
                 </button>
+
+                {server.ownerId === currentUserId && (
+                  <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/5 space-y-3 mt-6">
+                    <div>
+                      <h4 className="text-sm font-semibold text-rose-400 font-display">Danger Zone</h4>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        Permanently delete this server and remove all channels, roles, and messages. This cannot be undone.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDeleteServer}
+                      className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
+                    >
+                      Delete Server
+                    </button>
+                  </div>
+                )}
               </form>
             )}
 

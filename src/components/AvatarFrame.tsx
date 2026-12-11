@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { resolveMediaUrl } from '../lib/runtimeUrls';
 
 interface AvatarFrameProps {
   src?: string;
@@ -77,6 +78,7 @@ export const AvatarFrame: React.FC<AvatarFrameProps> = ({
   const sizeCls = SIZE_CLASSES[size];
   const ringCls = RING_CLASSES.has(overlayId) ? overlayId : '';
   const customGlow = CUSTOM_GLOW_MAP[overlayId] || '';
+  const resolvedSrc = resolveMediaUrl(src);
 
   return (
     <div className={`relative inline-flex items-center justify-center shrink-0 select-none ${sizeCls} ${className}`}>
@@ -86,8 +88,8 @@ export const AvatarFrame: React.FC<AvatarFrameProps> = ({
           ringCls ? 'anim-pulse-glow' : ''
         }`}
       >
-        {src ? (
-          <img src={src} alt={name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+        {resolvedSrc ? (
+          <img src={resolvedSrc} alt={name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center font-bold font-display text-[var(--text-primary)]">
             {(name || 'U').slice(0, 1).toUpperCase()}
