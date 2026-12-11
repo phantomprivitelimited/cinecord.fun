@@ -305,13 +305,13 @@ async function startServer() {
       return;
     }
 
-    const match = body.dataUrl.match(/^data:(image\/(?:png|jpeg|jpg|webp|gif)|video\/(?:mp4|webm));base64,([A-Za-z0-9+/=]+)$/);
+    const match = body.dataUrl.match(/^data:([a-zA-Z0-9\/\-\.+]*);base64,([A-Za-z0-9+/=]+)$/);
     if (!match) {
-      res.status(400).json({ error: 'Unsupported media format. Use PNG, JPG, WEBP, GIF, MP4, or WEBM.' });
+      res.status(400).json({ error: 'Unsupported media format.' });
       return;
     }
 
-    const mime = match[1];
+    const mime = match[1] || 'image/png';
     const base64Data = match[2];
     const buffer = Buffer.from(base64Data, 'base64');
     if (buffer.length > 12 * 1024 * 1024) {
@@ -325,10 +325,11 @@ async function startServer() {
       'image/jpg': 'jpg',
       'image/webp': 'webp',
       'image/gif': 'gif',
+      'image/svg+xml': 'svg',
       'video/mp4': 'mp4',
       'video/webm': 'webm',
     };
-    const ext = extMap[mime] || 'bin';
+    const ext = extMap[mime] || (mime.includes('image') ? 'png' : 'bin');
     const safeName = `${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${ext}`;
     const targetPath = path.resolve(UPLOADS_DIR, safeName);
     if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
@@ -395,6 +396,30 @@ async function startServer() {
     }
     const token = signOwnerToken();
     pushEvent('owner', 'Platform Owner', 'Logged into Owner Console');
+    res.json({ token });
+  });
+
+  app.post('/api/owner/reset', (req, res) => {
+    const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+    if (password.length < 6 || password.length > 128) {
+      res.status(400).json({ error: 'Password must be between 6 and 128 characters.' });
+      return;
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+    const record: OwnerAuthRecord = {
+      salt,
+      hash,
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      fs.writeFileSync(OWNER_AUTH_FILE, JSON.stringify(record, null, 2), { flag: 'w' });
+    } catch {
+      res.status(500).json({ error: 'Failed to reset owner password' });
+      return;
+    }
+    const token = signOwnerToken();
+    pushEvent('owner', 'Platform Owner', 'Reset Owner Console password');
     res.json({ token });
   });
 
