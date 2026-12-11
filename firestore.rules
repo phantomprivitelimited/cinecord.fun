@@ -1,0 +1,561 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isExistingServer(serverId) {
+      return exists(/databases/$(database)/documents/servers/$(serverId));
+    }
+    function isExistingThread(threadId) {
+      return exists(/databases/$(database)/documents/directMessages/$(threadId));
+    }
+
+    function isValidServerTag(tag) {
+      return tag is map &&
+        tag.keys().hasAll(['serverId', 'text', 'icon', 'color']) &&
+        tag.keys().hasOnly(['serverId', 'text', 'icon', 'color']) &&
+        isValidId(tag.serverId) &&
+        isValidString(tag.text, 1, 8) &&
+        isValidString(tag.icon, 1, 16) &&
+        isValidString(tag.color, 4, 16);
+    }
+
+    function isValidUserActivity(act) {
+      return act is map &&
+        act.keys().hasAll(['type', 'title', 'logoKey', 'startedAt']) &&
+        act.keys().hasOnly(['type', 'title', 'logoKey', 'startedAt']) &&
+        act.type in ['playing', 'watching', 'listening', 'streaming'] &&
+        isValidString(act.title, 1, 64) &&
+        isValidString(act.logoKey, 1, 32) &&
+        act.startedAt is number && act.startedAt >= 0;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'username', 'displayName', 'coins', 'nitroTier', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'username', 'displayName', 'bio', 'avatarUrl', 'bannerUrl', 'region',
+          'templateTheme', 'overlayId', 'profileFrameId', 'profileEffectId', 'nameplateId', 'fontId',
+          'serverTag', 'currentActivity', 'activityHistory',
+          'nitroTier', 'coins', 'connections', 'ownedItems', 'completedQuests', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidString(data.username, 2, 32) &&
+        data.username.matches('^[a-zA-Z0-9_.]+$') &&
+        isValidString(data.displayName, 1, 64) &&
+        isOptionalString(data, 'bio', 400) &&
+        isOptionalString(data, 'avatarUrl', 1024) &&
+        isOptionalString(data, 'bannerUrl', 1024) &&
+        isOptionalString(data, 'region', 64) &&
+        isOptionalString(data, 'templateTheme', 48) &&
+        isOptionalString(data, 'overlayId', 48) &&
+        isOptionalString(data, 'profileFrameId', 48) &&
+        isOptionalString(data, 'profileEffectId', 48) &&
+        isOptionalString(data, 'nameplateId', 48) &&
+        isOptionalString(data, 'fontId', 48) &&
+        (!('serverTag' in data) || data.serverTag == null || isValidServerTag(data.serverTag)) &&
+        (!('currentActivity' in data) || data.currentActivity == null || isValidUserActivity(data.currentActivity)) &&
+        (!('activityHistory' in data) || (data.activityHistory is list && data.activityHistory.size() <= 30)) &&
+        data.nitroTier in ['free', 'nitro', 'nitro_studio'] &&
+        data.coins is number && data.coins >= 0 && data.coins <= 10000000 &&
+        data.status in ['online', 'idle', 'dnd', 'offline'] &&
+        (!('connections' in data) || (data.connections is map && data.connections.keys().size() <= 12)) &&
+        (!('ownedItems' in data) || (data.ownedItems is list && data.ownedItems.size() <= 250)) &&
+        (!('completedQuests' in data) || (data.completedQuests is list && data.completedQuests.size() <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidString(data.email, 3, 160) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameHandle(data) {
+      return data.keys().hasAll(['handle', 'uid', 'displayName', 'updatedAt']) &&
+        data.keys().hasOnly(['handle', 'uid', 'displayName', 'avatarUrl', 'updatedAt']) &&
+        isValidString(data.handle, 2, 32) &&
+        data.handle.matches('^[a-z0-9_.]+$') &&
+        isValidId(data.uid) &&
+        isValidString(data.displayName, 1, 64) &&
+        isOptionalString(data, 'avatarUrl', 1024) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServer(data) {
+      return data.keys().hasAll(['id', 'name', 'gameCategory', 'joinPolicy', 'inviteCode', 'ownerId', 'botEnabled', 'memberCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'iconUrl', 'bannerUrl', 'gameCategory', 'region',
+          'joinPolicy', 'inviteCode', 'ownerId', 'tagText', 'tagIcon', 'tagColor',
+          'botEnabled', 'botName', 'botWelcomeMessage', 'botAutoModWords', 'staffIds', 'memberCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidString(data.name, 2, 64) &&
+        isOptionalString(data, 'description', 400) &&
+        isOptionalString(data, 'iconUrl', 1024) &&
+        isOptionalString(data, 'bannerUrl', 1024) &&
+        isValidString(data.gameCategory, 1, 48) &&
+        isOptionalString(data, 'region', 64) &&
+        data.joinPolicy in ['open', 'invite_only'] &&
+        isValidString(data.inviteCode, 4, 24) &&
+        data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidId(data.ownerId) &&
+        isOptionalString(data, 'tagText', 8) &&
+        isOptionalString(data, 'tagIcon', 16) &&
+        isOptionalString(data, 'tagColor', 16) &&
+        data.botEnabled is bool &&
+        isOptionalString(data, 'botName', 48) &&
+        isOptionalString(data, 'botWelcomeMessage', 300) &&
+        (!('botAutoModWords' in data) || (data.botAutoModWords is list && data.botAutoModWords.size() <= 30)) &&
+        (!('staffIds' in data) || (data.staffIds is list && data.staffIds.size() <= 30)) &&
+        data.memberCount is number && data.memberCount >= 0 && data.memberCount <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServerMember(data) {
+      return data.keys().hasAll(['uid', 'serverId', 'displayName', 'username', 'roleIds', 'banned', 'joinedAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'serverId', 'displayName', 'username', 'avatarUrl', 'overlayId',
+          'nameplateId', 'fontId', 'serverTag', 'region', 'inviteCode', 'roleIds', 'banned', 'joinedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidId(data.serverId) &&
+        isValidString(data.displayName, 1, 64) &&
+        isValidString(data.username, 2, 32) &&
+        isOptionalString(data, 'avatarUrl', 1024) &&
+        isOptionalString(data, 'overlayId', 48) &&
+        isOptionalString(data, 'nameplateId', 48) &&
+        isOptionalString(data, 'fontId', 48) &&
+        (!('serverTag' in data) || data.serverTag == null || isValidServerTag(data.serverTag)) &&
+        isOptionalString(data, 'region', 64) &&
+        isOptionalString(data, 'inviteCode', 24) &&
+        data.roleIds is list && data.roleIds.size() <= 20 &&
+        data.banned is bool &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServerRole(data) {
+      return data.keys().hasAll(['id', 'serverId', 'name', 'color', 'position', 'hoist', 'canText', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'serverId', 'name', 'color', 'position', 'hoist',
+          'canManageServer', 'canManageRoles', 'canManageChannels', 'canInvite',
+          'canText', 'canSendMedia', 'canJoinVC', 'canStreamScreen', 'canKickBan',
+          'allowedChannelIds', 'blockedChannelIds', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.serverId) &&
+        isValidString(data.name, 1, 48) &&
+        isValidString(data.color, 4, 16) &&
+        data.position is number && data.position >= 0 && data.position <= 500 &&
+        data.hoist is bool &&
+        data.canText is bool &&
+        (!('canJoinVC' in data) || data.canJoinVC is bool) &&
+        (!('canManageServer' in data) || data.canManageServer is bool) &&
+        (!('canManageRoles' in data) || data.canManageRoles is bool) &&
+        (!('canManageChannels' in data) || data.canManageChannels is bool) &&
+        (!('canInvite' in data) || data.canInvite is bool) &&
+        (!('canSendMedia' in data) || data.canSendMedia is bool) &&
+        (!('canStreamScreen' in data) || data.canStreamScreen is bool) &&
+        (!('canKickBan' in data) || data.canKickBan is bool) &&
+        (!('allowedChannelIds' in data) || (data.allowedChannelIds is list && data.allowedChannelIds.size() <= 50)) &&
+        (!('blockedChannelIds' in data) || (data.blockedChannelIds is list && data.blockedChannelIds.size() <= 50)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidServerChannel(data) {
+      return data.keys().hasAll(['id', 'serverId', 'name', 'type', 'position', 'locked', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'serverId', 'name', 'topic', 'type', 'categoryName',
+          'position', 'userLimit', 'locked', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.serverId) &&
+        isValidString(data.name, 1, 48) &&
+        isOptionalString(data, 'topic', 200) &&
+        data.type in ['text', 'announcement', 'voice'] &&
+        isOptionalString(data, 'categoryName', 48) &&
+        data.position is number && data.position >= 0 && data.position <= 500 &&
+        (!('userLimit' in data) || (data.userLimit is number && data.userLimit >= 0 && data.userLimit <= 99)) &&
+        data.locked is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChannelMessage(data) {
+      return data.keys().hasAll(['id', 'serverId', 'channelId', 'authorId', 'authorName', 'content', 'type', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'serverId', 'channelId', 'authorId', 'authorName', 'authorAvatar',
+          'authorOverlay', 'authorFont', 'authorNameplate', 'authorServerTag', 'authorRoleColor', 'content', 'type', 'mediaUrl',
+          'mediaKind', 'giftName', 'giftValue', 'reactions', 'replyToId', 'replyToSnippet', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.serverId) &&
+        isValidId(data.channelId) &&
+        isValidId(data.authorId) &&
+        isValidString(data.authorName, 1, 64) &&
+        isOptionalString(data, 'authorAvatar', 1024) &&
+        isOptionalString(data, 'authorOverlay', 48) &&
+        isOptionalString(data, 'authorFont', 48) &&
+        isOptionalString(data, 'authorNameplate', 48) &&
+        (!('authorServerTag' in data) || data.authorServerTag == null || isValidServerTag(data.authorServerTag)) &&
+        isOptionalString(data, 'authorRoleColor', 16) &&
+        isValidString(data.content, 0, 2000) &&
+        data.type in ['text', 'media', 'gif', 'sticker', 'gift', 'bot'] &&
+        isOptionalString(data, 'mediaUrl', 1024) &&
+        isOptionalString(data, 'mediaKind', 24) &&
+        isOptionalString(data, 'giftName', 64) &&
+        (!('giftValue' in data) || (data.giftValue is number && data.giftValue >= 0 && data.giftValue <= 100000)) &&
+        (!('reactions' in data) || (data.reactions is map && data.reactions.keys().size() <= 30)) &&
+        isOptionalString(data, 'replyToId', 128) &&
+        isOptionalString(data, 'replyToSnippet', 160) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDirectThread(data) {
+      return data.keys().hasAll(['id', 'participantIds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'participantIds', 'lastMessage', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.participantIds is list &&
+        data.participantIds.size() == 2 &&
+        data.participantIds[0] is string &&
+        data.participantIds[1] is string &&
+        isOptionalString(data, 'lastMessage', 200) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.keys().hasAll(['id', 'threadId', 'authorId', 'authorName', 'content', 'type', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'threadId', 'authorId', 'authorName', 'authorAvatar',
+          'content', 'type', 'mediaUrl', 'mediaKind', 'giftName', 'giftValue', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.threadId) &&
+        isValidId(data.authorId) &&
+        isValidString(data.authorName, 1, 64) &&
+        isOptionalString(data, 'authorAvatar', 1024) &&
+        isValidString(data.content, 0, 2000) &&
+        data.type in ['text', 'media', 'gif', 'sticker', 'gift'] &&
+        isOptionalString(data, 'mediaUrl', 1024) &&
+        isOptionalString(data, 'mediaKind', 24) &&
+        isOptionalString(data, 'giftName', 64) &&
+        (!('giftValue' in data) || (data.giftValue is number && data.giftValue >= 0 && data.giftValue <= 100000)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCustomAsset(data) {
+      return data.keys().hasAll(['id', 'creatorId', 'title', 'kind', 'url', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'creatorId', 'title', 'kind', 'url', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.creatorId) &&
+        isValidString(data.title, 1, 64) &&
+        data.kind in ['gif', 'sticker'] &&
+        isValidString(data.url, 1, 1024) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidJoinedServer(data) {
+      return data.keys().hasAll(['serverId', 'joinedAt']) &&
+        data.keys().hasOnly(['serverId', 'joinedAt']) &&
+        isValidId(data.serverId) &&
+        data.joinedAt is timestamp;
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['id', 'participantIds', 'requesterId', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'participantIds', 'requesterId', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.participantIds is list &&
+        data.participantIds.size() == 2 &&
+        isValidId(data.participantIds[0]) &&
+        isValidId(data.participantIds[1]) &&
+        data.participantIds[0] != data.participantIds[1] &&
+        isValidId(data.requesterId) &&
+        data.requesterId in data.participantIds &&
+        data.status in ['pending', 'accepted'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Group Rule (unused by client)
+    match /{path=**}/members/{memberId} {
+      allow list: if false;
+    }
+
+    // 5. Collection Match Blocks
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isValidUserProfile(incoming()) && incoming().uid == userId &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'username', 'displayName', 'bio', 'avatarUrl', 'bannerUrl', 'region',
+          'templateTheme', 'overlayId', 'profileFrameId', 'profileEffectId', 'nameplateId', 'fontId',
+          'serverTag', 'currentActivity', 'activityHistory',
+          'nitroTier', 'coins', 'connections', 'ownedItems', 'completedQuests', 'status', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /joinedServers/{serverId} {
+        allow get: if isValidId(userId) && isValidId(serverId);
+        allow list: if isValidId(userId);
+        allow create: if isValidId(userId) && isValidId(serverId) &&
+          isValidJoinedServer(incoming()) &&
+          incoming().serverId == serverId &&
+          incoming().joinedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(serverId) &&
+          isValidJoinedServer(incoming()) &&
+          incoming().serverId == serverId &&
+          incoming().joinedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(serverId);
+      }
+    }
+
+    match /usersPrivate/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid &&
+        isValidUserPrivate(incoming()) && incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid &&
+        isValidUserPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /usernames/{handle} {
+      allow get: if isValidString(handle, 2, 32);
+      allow list: if false;
+      allow create: if isValidString(handle, 2, 32) &&
+        isValidUsernameHandle(incoming()) && incoming().handle == handle &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidString(handle, 2, 32) &&
+        isValidUsernameHandle(incoming()) && incoming().handle == existing().handle &&
+        incoming().uid == existing().uid && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarUrl', 'updatedAt']);
+      allow delete: if isValidString(handle, 2, 32) && isValidId(existing().uid);
+    }
+
+    match /servers/{serverId} {
+      allow get: if isValidId(serverId);
+      allow list: if request.query.limit != null && request.query.limit <= 30;
+      allow create: if isValidId(serverId) &&
+        isValidServer(incoming()) && incoming().id == serverId &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(serverId) &&
+        isValidServer(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'iconUrl', 'bannerUrl', 'gameCategory', 'region',
+          'joinPolicy', 'inviteCode', 'tagText', 'tagIcon', 'tagColor', 'botEnabled', 'botName', 'botWelcomeMessage',
+          'botAutoModWords', 'staffIds', 'memberCount', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serverId) && isValidId(existing().ownerId);
+
+      match /members/{memberId} {
+        allow get: if isValidId(serverId) && isValidId(memberId) && isExistingServer(serverId);
+        allow list: if isValidId(serverId) && isExistingServer(serverId);
+        allow create: if isValidId(serverId) && isValidId(memberId) &&
+          isExistingServer(serverId) &&
+          isValidServerMember(incoming()) &&
+          incoming().uid == memberId &&
+          incoming().serverId == serverId &&
+          incoming().banned == false &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            get(/databases/$(database)/documents/servers/$(serverId)).data.ownerId == memberId ||
+            get(/databases/$(database)/documents/servers/$(serverId)).data.joinPolicy == 'open' ||
+            ('inviteCode' in incoming() && incoming().inviteCode == get(/databases/$(database)/documents/servers/$(serverId)).data.inviteCode)
+          );
+        allow update: if isValidId(serverId) && isValidId(memberId) &&
+          isValidServerMember(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().serverId == existing().serverId &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'username', 'avatarUrl', 'overlayId', 'nameplateId', 'fontId',
+            'serverTag', 'region', 'roleIds', 'banned', 'updatedAt'
+          ]);
+        allow delete: if isValidId(serverId) && isValidId(memberId) && isExistingServer(serverId);
+      }
+
+      match /roles/{roleId} {
+        allow get: if isValidId(serverId) && isValidId(roleId) && isExistingServer(serverId);
+        allow list: if isValidId(serverId) && isExistingServer(serverId);
+        allow create: if isValidId(serverId) && isValidId(roleId) &&
+          isExistingServer(serverId) &&
+          isValidServerRole(incoming()) &&
+          incoming().id == roleId &&
+          incoming().serverId == serverId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(serverId) && isValidId(roleId) &&
+          isValidServerRole(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().serverId == existing().serverId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'color', 'position', 'hoist',
+            'canManageServer', 'canManageRoles', 'canManageChannels', 'canInvite',
+            'canText', 'canSendMedia', 'canJoinVC', 'canStreamScreen', 'canKickBan',
+            'allowedChannelIds', 'blockedChannelIds', 'updatedAt'
+          ]);
+        allow delete: if isValidId(serverId) && isValidId(roleId) && isExistingServer(serverId);
+      }
+
+      match /channels/{channelId} {
+        allow get: if isValidId(serverId) && isValidId(channelId) && isExistingServer(serverId);
+        allow list: if isValidId(serverId) && isExistingServer(serverId);
+        allow create: if isValidId(serverId) && isValidId(channelId) &&
+          isExistingServer(serverId) &&
+          isValidServerChannel(incoming()) &&
+          incoming().type in ['text', 'announcement'] &&
+          incoming().id == channelId &&
+          incoming().serverId == serverId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(serverId) && isValidId(channelId) &&
+          isValidServerChannel(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().serverId == existing().serverId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'topic', 'type', 'categoryName', 'position', 'userLimit', 'locked', 'updatedAt'
+          ]);
+        allow delete: if isValidId(serverId) && isValidId(channelId) && isExistingServer(serverId);
+
+        match /messages/{messageId} {
+          allow get: if isValidId(serverId) && isValidId(channelId) && isValidId(messageId) &&
+            isExistingServer(serverId);
+          allow list: if isValidId(serverId) && isValidId(channelId) && isExistingServer(serverId);
+          allow create: if isValidId(serverId) && isValidId(channelId) && isValidId(messageId) &&
+            exists(/databases/$(database)/documents/servers/$(serverId)/channels/$(channelId)) &&
+            isValidChannelMessage(incoming()) &&
+            incoming().id == messageId &&
+            incoming().serverId == serverId &&
+            incoming().channelId == channelId &&
+            incoming().createdAt == request.time;
+          allow update: if isValidId(serverId) && isValidId(channelId) && isValidId(messageId) &&
+            isValidChannelMessage(incoming()) &&
+            incoming().id == existing().id &&
+            incoming().serverId == existing().serverId &&
+            incoming().channelId == existing().channelId &&
+            incoming().authorId == existing().authorId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['reactions']);
+          allow delete: if isValidId(serverId) && isValidId(channelId) && isValidId(messageId) &&
+            isExistingServer(serverId);
+        }
+      }
+    }
+
+    match /directMessages/{dmThreadId} {
+      allow get: if isValidId(dmThreadId);
+      allow list: if request.query.limit != null && request.query.limit <= 30;
+      allow create: if isValidId(dmThreadId) &&
+        isValidDirectThread(incoming()) &&
+        incoming().id == dmThreadId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(dmThreadId) &&
+        isValidDirectThread(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().participantIds == existing().participantIds &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(dmThreadId) && isValidId(messageId) && isExistingThread(dmThreadId);
+        allow list: if isValidId(dmThreadId) && isExistingThread(dmThreadId);
+        allow create: if isValidId(dmThreadId) && isValidId(messageId) &&
+          isExistingThread(dmThreadId) &&
+          isValidDirectMessage(incoming()) &&
+          incoming().id == messageId &&
+          incoming().threadId == dmThreadId &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(dmThreadId) && isValidId(messageId) && isExistingThread(dmThreadId);
+      }
+    }
+
+    match /customAssets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if request.query.limit != null && request.query.limit <= 60;
+      allow create: if isValidId(assetId) &&
+        isValidCustomAsset(incoming()) &&
+        incoming().id == assetId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(assetId) && isValidId(existing().creatorId);
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isValidId(friendshipId);
+      allow list: if request.query.limit != null && request.query.limit <= 60;
+      allow create: if isValidId(friendshipId) &&
+        isValidFriendship(incoming()) &&
+        incoming().id == friendshipId &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(friendshipId) &&
+        existing().status == 'pending' &&
+        isValidFriendship(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().participantIds == existing().participantIds &&
+        incoming().requesterId == existing().requesterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().status == 'accepted' &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(friendshipId) && existing().participantIds is list;
+    }
+  }
+}

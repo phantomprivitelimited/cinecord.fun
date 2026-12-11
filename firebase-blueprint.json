@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public customizable user profile with cosmetics, social connections, and quest coins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_.]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "avatarUrl": { "type": "string", "maxLength": 1024 },
+        "bannerUrl": { "type": "string", "maxLength": 1024 },
+        "region": { "type": "string", "maxLength": 64 },
+        "templateTheme": { "type": "string", "maxLength": 48 },
+        "overlayId": { "type": "string", "maxLength": 48 },
+        "profileFrameId": { "type": "string", "maxLength": 48 },
+        "profileEffectId": { "type": "string", "maxLength": 48 },
+        "nameplateId": { "type": "string", "maxLength": 48 },
+        "fontId": { "type": "string", "maxLength": 48 },
+        "serverTag": { "type": "object" },
+        "currentActivity": { "type": "object" },
+        "activityHistory": { "type": "array" },
+        "nitroTier": { "type": "string", "enum": ["free", "nitro", "nitro_studio"] },
+        "coins": { "type": "number" },
+        "connections": { "type": "object" },
+        "ownedItems": { "type": "array" },
+        "completedQuests": { "type": "array" },
+        "status": { "type": "string", "enum": ["online", "idle", "dnd", "offline"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "coins", "nitroTier", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user PII isolated strictly to the account owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Server": {
+      "title": "Server",
+      "description": "A customizable community server with game category, PFP, banner, bot config, and join policy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 400 },
+        "iconUrl": { "type": "string", "maxLength": 1024 },
+        "bannerUrl": { "type": "string", "maxLength": 1024 },
+        "gameCategory": { "type": "string", "maxLength": 48 },
+        "region": { "type": "string", "maxLength": 64 },
+        "joinPolicy": { "type": "string", "enum": ["open", "invite_only"] },
+        "inviteCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tagText": { "type": "string", "maxLength": 8 },
+        "tagIcon": { "type": "string", "maxLength": 16 },
+        "tagColor": { "type": "string", "maxLength": 16 },
+        "botEnabled": { "type": "boolean" },
+        "botName": { "type": "string", "maxLength": 48 },
+        "botWelcomeMessage": { "type": "string", "maxLength": 300 },
+        "botAutoModWords": { "type": "array" },
+        "staffIds": { "type": "array" },
+        "memberCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "gameCategory", "joinPolicy", "inviteCode", "ownerId", "botEnabled", "memberCount", "createdAt", "updatedAt"]
+    },
+    "ServerMember": {
+      "title": "ServerMember",
+      "description": "Membership record linking a user to a server with assigned custom roles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serverId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "avatarUrl": { "type": "string", "maxLength": 1024 },
+        "overlayId": { "type": "string", "maxLength": 48 },
+        "nameplateId": { "type": "string", "maxLength": 48 },
+        "fontId": { "type": "string", "maxLength": 48 },
+        "serverTag": { "type": "object" },
+        "region": { "type": "string", "maxLength": 64 },
+        "inviteCode": { "type": "string", "maxLength": 24 },
+        "roleIds": { "type": "array" },
+        "banned": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "serverId", "displayName", "username", "roleIds", "banned", "joinedAt", "updatedAt"]
+    },
+    "ServerRole": {
+      "title": "ServerRole",
+      "description": "Custom server role with color, hoist visibility, and granular channel/action permissions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serverId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "color": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "position": { "type": "number" },
+        "hoist": { "type": "boolean" },
+        "canManageServer": { "type": "boolean" },
+        "canManageRoles": { "type": "boolean" },
+        "canManageChannels": { "type": "boolean" },
+        "canInvite": { "type": "boolean" },
+        "canText": { "type": "boolean" },
+        "canSendMedia": { "type": "boolean" },
+        "canKickBan": { "type": "boolean" },
+        "allowedChannelIds": { "type": "array" },
+        "blockedChannelIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "serverId", "name", "color", "position", "hoist", "canText", "createdAt", "updatedAt"]
+    },
+    "ServerChannel": {
+      "title": "ServerChannel",
+      "description": "Channel inside a server: text or announcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serverId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "topic": { "type": "string", "maxLength": 200 },
+        "type": { "type": "string", "enum": ["text", "announcement"] },
+        "categoryName": { "type": "string", "maxLength": 48 },
+        "position": { "type": "number" },
+        "locked": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "serverId", "name", "type", "position", "locked", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ChannelMessage": {
+      "title": "ChannelMessage",
+      "description": "Chat message supporting text, uploaded photos/videos, GIFs, stickers, gifts, and bot replies.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serverId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "authorAvatar": { "type": "string", "maxLength": 1024 },
+        "authorOverlay": { "type": "string", "maxLength": 48 },
+        "authorFont": { "type": "string", "maxLength": 48 },
+        "authorNameplate": { "type": "string", "maxLength": 48 },
+        "authorServerTag": { "type": "object" },
+        "authorRoleColor": { "type": "string", "maxLength": 16 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "type": { "type": "string", "enum": ["text", "media", "gif", "sticker", "gift", "bot"] },
+        "mediaUrl": { "type": "string", "maxLength": 1024 },
+        "mediaKind": { "type": "string", "maxLength": 24 },
+        "giftName": { "type": "string", "maxLength": 64 },
+        "giftValue": { "type": "number" },
+        "reactions": { "type": "object" },
+        "replyToId": { "type": "string", "maxLength": 128 },
+        "replyToSnippet": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "serverId", "channelId", "authorId", "authorName", "content", "type", "createdAt"]
+    },
+    "DirectThread": {
+      "title": "DirectThread",
+      "description": "Direct message thread between two users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array" },
+        "lastMessage": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantIds", "createdAt", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private direct message inside a DM thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "authorAvatar": { "type": "string", "maxLength": 1024 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "type": { "type": "string", "enum": ["text", "media", "gif", "sticker", "gift"] },
+        "mediaUrl": { "type": "string", "maxLength": 1024 },
+        "mediaKind": { "type": "string", "maxLength": 24 },
+        "giftName": { "type": "string", "maxLength": 64 },
+        "giftValue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "threadId", "authorId", "authorName", "content", "type", "createdAt"]
+    },
+    "CustomAsset": {
+      "title": "CustomAsset",
+      "description": "User-submitted custom GIF or sticker available in the chat picker.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "kind": { "type": "string", "enum": ["gif", "sticker"] },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "title", "kind", "url", "createdAt"]
+    },
+    "UsernameHandle": {
+      "title": "UsernameHandle",
+      "description": "Lowercase username registry mapping handles to user IDs for DM lookups.",
+      "type": "object",
+      "properties": {
+        "handle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-z0-9_.]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "avatarUrl": { "type": "string", "maxLength": 1024 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["handle", "uid", "displayName", "updatedAt"]
+    },
+    "JoinedServerRef": {
+      "title": "JoinedServerRef",
+      "description": "Lightweight per-user membership reference for listing joined servers without collectionGroup indexes.",
+      "type": "object",
+      "properties": {
+        "serverId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serverId", "joinedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Friendships and requests connecting two users for mutual friends tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array" },
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantIds", "requesterId", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public user profiles (no PII)."
+    },
+    "/users/{userId}/joinedServers/{serverId}": {
+      "schema": { "$ref": "#/entities/JoinedServerRef" },
+      "description": "User's joined server index."
+    },
+    "/usersPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user PII strictly accessible by account owner."
+    },
+    "/usernames/{handle}": {
+      "schema": { "$ref": "#/entities/UsernameHandle" },
+      "description": "Username handle index for direct message lookups."
+    },
+    "/servers/{serverId}": {
+      "schema": { "$ref": "#/entities/Server" },
+      "description": "Community servers created by users."
+    },
+    "/servers/{serverId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ServerMember" },
+      "description": "Memberships and assigned roleIds inside a server."
+    },
+    "/servers/{serverId}/roles/{roleId}": {
+      "schema": { "$ref": "#/entities/ServerRole" },
+      "description": "Custom roles and permission matrices for a server."
+    },
+    "/servers/{serverId}/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/ServerChannel" },
+      "description": "Channels inside a server (text, announcement)."
+    },
+    "/servers/{serverId}/channels/{channelId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChannelMessage" },
+      "description": "Messages posted inside a channel."
+    },
+    "/directMessages/{dmThreadId}": {
+      "schema": { "$ref": "#/entities/DirectThread" },
+      "description": "Direct message thread metadata."
+    },
+    "/directMessages/{dmThreadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Direct messages inside a 1:1 thread."
+    },
+    "/customAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/CustomAsset" },
+      "description": "Custom uploaded GIFs and stickers."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Mutual friendships and pending requests between users."
+    }
+  }
+}

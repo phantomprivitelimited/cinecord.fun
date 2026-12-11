@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: cinecord-realtime-server
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: NODE_ENV=production npx tsx server.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        sync: false
+      - key: OWNER_DASHBOARD_PASSWORD
+        sync: false
+      - key: OWNER_SESSION_SECRET
+        generateValue: true
